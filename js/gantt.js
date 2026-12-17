@@ -88,7 +88,21 @@ function startInlineEdit(bar, task) {
   input.addEventListener('dblclick', (e) => e.stopPropagation());
 }
 
-export function renderGantt(container) {
+// Rows of one project, as the main Timeline shows them (bar row + open subtask rows)
+function projectLayout(projectId) {
+  const all = Store.getRenderedLayout();
+  const i = all.findIndex(it => it.type === 'project' && it.proj.id === projectId);
+  if (i < 0) {
+    const proj = Store._findProject(projectId);
+    return proj ? [{ type: 'project', proj }] : [];
+  }
+  const out = [all[i]];
+  for (let j = i + 1; j < all.length && all[j].type === 'task-children' && all[j].proj.id === projectId; j++) out.push(all[j]);
+  return out;
+}
+
+// opts.projectId: draw only that project (project page)
+export function renderGantt(container, opts = {}) {
   container.innerHTML = '';
   const year = Store.data.currentYear;
   const ww = getWeekWidth();
@@ -102,7 +116,7 @@ export function renderGantt(container) {
   // Update CSS variable for dynamic zoom
   document.documentElement.style.setProperty('--week-width', ww + 'px');
 
-  if (Store.data.categories.length === 0) {
+  if (!opts.projectId && Store.data.categories.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty-state';
     empty.textContent = 'Your timeline is empty — add a category and project to get started';
@@ -117,7 +131,7 @@ export function renderGantt(container) {
   renderGridLines(grid, dayMode, year, dw, ww, totalWeeks, todayPx, todayWeek);
   container.appendChild(grid);
 
-  const layout = Store.getRenderedLayout();
+  const layout = opts.projectId ? projectLayout(opts.projectId) : Store.getRenderedLayout();
 
   for (const item of layout) {
     if (item.type === 'pinned-header' || item.type === 'category-header' || item.type === 'archived-header') {

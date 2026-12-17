@@ -9,8 +9,8 @@ import { projectMonths, fmtHours } from './stats.js';
 import { showLinksModal } from './modal.js';
 import { statusPill } from './home.js';
 import { appendNoteRows, attachNoteReorderDnD, focusPendingNote, addNoteAndFocus } from './board.js';
-import { showEditTaskModal, showTaskContextMenu } from './gantt.js';
-import { taskInYear, taskStartInYear, normalizeTaskStart } from './timeline.js';
+import { showEditTaskModal, showTaskContextMenu, renderGantt } from './gantt.js';
+import { taskInYear, taskStartInYear, normalizeTaskStart, renderTimelineHeader, getTodayPixelX, getDayWidth } from './timeline.js';
 
 const MONTHS_SHORT = ['ENE', 'FEB', 'MAR', 'ABR', 'MAY', 'JUN', 'JUL', 'AGO', 'SEP', 'OCT', 'NOV', 'DIC'];
 const ARROW = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M7 17L17 7M8 7h9v9"/></svg>';
@@ -129,6 +129,9 @@ export function renderProjectPage(container, projectId) {
   row.appendChild(renderHubPanel(project, id));
   page.appendChild(row);
 
+  // --- This project's Timeline: the same rows the Timeline view draws ---
+  page.appendChild(renderProjectTimeline(project));
+
   // --- Up to date: written by /mareo-sync from the hub, meetings and folders ---
   if (id.brief) {
     const row0 = el('div', 'pp-row');
@@ -156,9 +159,8 @@ export function renderProjectPage(container, projectId) {
     page.appendChild(sec);
   }
 
-  // --- Timeline + dedication ---
+  // --- Dedication ---
   const row2 = el('div', 'pp-row');
-  row2.appendChild(renderMiniTimeline(project, id));
   row2.appendChild(renderProjectDedication(project, id));
   page.appendChild(row2);
 
@@ -426,6 +428,52 @@ function taskTree(project, year) {
   };
   walk(null, 0);
   return out;
+}
+
+// Horizontal scroll kept per project across re-renders
+const tlScroll = new Map();
+
+// The Timeline view, only this project: same header, bars, subtasks, zoom,
+// year and edit lock as the main view.
+function renderProjectTimeline(project) {
+  const card = el('section', 'v2-card pp-gantt');
+  const head = el('div', 'v2-card-head');
+  const year = Store.data.currentYear;
+  const nav = el('div', 'pp-gantt-year');
+  const prev = el('button', 'v2-link', '‹');
+  const next = el('button', 'v2-link', '›');
+  for (const [b, d, label] of [[prev, -1, 'Año anterior'], [next, 1, 'Año siguiente']]) {
+    b.type = 'button';
+    b.setAttribute('aria-label', label);
+    b.addEventListener('click', () => { tlScroll.delete(project.id); Store.setYear(year + d); rerender(); });
+  }
+  nav.append(prev, el('h2', 'v2-card-title', `Timeline ${year}`), next);
+  head.appendChild(nav);
+  const go = el('button', 'v2-link', 'Ver en el timeline general');
+  go.type = 'button';
+  go.addEventListener('click', () => document.dispatchEvent(new CustomEvent('mareo:switchView', { detail: 'timeline' })));
+  head.appendChild(go);
+  card.appendChild(head);
+
+  const area = el('div', 'pp-gantt-area');
+  const hwrap = el('div', 'timeline-header-wrapper');
+  const header = el('div', 'pp-gantt-header');
+  renderTimelineHeader(header, year);
+  hwrap.appendChild(header);
+  const body = el('div', 'pp-gantt-body');
+  renderGantt(body, { projectId: project.id });
+  area.append(hwrap, body);
+  card.appendChild(area);
+
+  area.addEventListener('scroll', () => tlScroll.set(project.id, area.scrollLeft));
+  requestAnimationFrame(() => {
+    if (tlScroll.has(project.id)) { area.scrollLeft = tlScroll.get(project.id); return; }
+    const todayPx = getTodayPixelX(year);
+    const first = Math.min(...project.tasks.filter(t => taskInYear(t, year)).map(t => taskStartInYear(t, year)));
+    const x = todayPx >= 0 ? todayPx : (isFinite(first) ? first * getDayWidth() : 0);
+    area.scrollLeft = Math.max(0, x - area.clientWidth / 3);
+  });
+  return card;
 }
 
 let focusTaskLabelAfterRender = null;

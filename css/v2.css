@@ -728,6 +728,14 @@ button, input, select, textarea { font-family: inherit; }
 .pp-notes .note-preview-delete { font-size: 11px !important; }
 .pp-notes .board-card-add-note { font-size: 14px; padding: 8px; margin-top: 4px; text-align: left; background: none; border: 0; font-family: inherit; }
 
+.pp-gantt-year { display: flex; align-items: center; gap: 6px; }
+.pp-gantt-year .v2-link { font-size: 20px; line-height: 1; padding: 0 6px; }
+.pp-gantt-area { overflow-x: auto; overflow-y: hidden; position: relative; border: 1px solid var(--border); border-radius: 10px; }
+.pp-gantt-area .timeline-header-wrapper { position: relative; }
+.pp-gantt-header { display: flex; flex-direction: column; }
+.pp-gantt-body { position: relative; min-height: 44px; }
+.pp-gantt-body .gantt-project-row { border-bottom: 0; }
+
 .pp-tl-scroll { overflow-x: auto; }
 .pp-tl {
   --tl-label: 140px;
