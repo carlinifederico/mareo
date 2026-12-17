@@ -324,7 +324,7 @@ function renderProjectRow(proj, cat, pinned) {
       requestAnimationFrame(autoResize);
       textInput.addEventListener('keydown', (e) => {
         if (Store.isTimelineLocked() || isViewer) return;
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           Store.updateProjectNote(proj.id, note.id, { title: textInput.value });
           const newNote = Store.addProjectNoteAfter(proj.id, note.id, { title: '', content: '' });
